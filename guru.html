@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Guru — Pelanggaran</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#0b0e14; color:#e6e9ef; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding:24px; }
+  h1 { font-size:1.4rem; margin-bottom:6px; }
+  .sub { color:#8b93a7; font-size:.85rem; margin-bottom:20px; }
+  .login { max-width:360px; margin:80px auto; display:flex; flex-direction:column; gap:12px; }
+  .login input { padding:14px; border-radius:10px; border:1px solid #2a3247; background:#0b0e14; color:#e6e9ef; font-size:1rem; outline:none; }
+  .login button { padding:14px; border:none; border-radius:10px; background:#2d6cdf; color:#fff; font-weight:600; font-size:1rem; cursor:pointer; }
+  .login .err { color:#e74c3c; font-size:.85rem; min-height:1.1em; }
+  #dash { display:none; }
+  .stats { display:flex; gap:14px; margin-bottom:20px; flex-wrap:wrap; }
+  .stat { background:#141926; border:1px solid #232a3d; border-radius:12px; padding:16px 20px; min-width:140px; }
+  .stat .n { font-size:1.6rem; font-weight:700; }
+  .stat .l { color:#8b93a7; font-size:.75rem; margin-top:4px; }
+  table { width:100%; border-collapse:collapse; background:#141926; border-radius:12px; overflow:hidden; }
+  th, td { padding:12px 14px; text-align:left; font-size:.85rem; border-bottom:1px solid #232a3d; }
+  th { color:#8b93a7; font-weight:600; font-size:.75rem; text-transform:uppercase; letter-spacing:.5px; }
+  tr:last-child td { border-bottom:none; }
+  .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:.72rem; font-weight:600; }
+  .b0 { background:#1c2333; color:#8b93a7; }
+  .b1 { background:#3d2a1c; color:#e67e22; }
+  .b2 { background:#3d1c1c; color:#e74c3c; }
+  .b3 { background:#5a1c1c; color:#ff6b6b; }
+  #refresh { margin-bottom:16px; padding:10px 20px; border:none; border-radius:8px; background:#232a3d; color:#c3c9d8; cursor:pointer; font-size:.85rem; }
+  .empty { color:#8b93a7; text-align:center; padding:40px; }
+  .row-alert td { background:#1a1010; }
+</style>
+</head>
+<body>
+
+<div class="login" id="login">
+  <h1>Dashboard Guru</h1>
+  <p class="sub">Masuk buat liat pelanggaran siswa.</p>
+  <input id="pw" type="password" placeholder="sandi guru...">
+  <div class="err" id="err"></div>
+  <button id="btnLogin">MASUK</button>
+</div>
+
+<div id="dash">
+  <h1>Laporan Pelanggaran</h1>
+  <p class="sub">Data real-time dari server. Nama siswa tercatat di tiap pelanggaran.</p>
+  <button id="refresh">↻ Refresh</button>
+  <div class="stats" id="stats"></div>
+  <h2 style="font-size:1rem;margin:20px 0 10px">Rekap per Siswa</h2>
+  <table id="tblSiswa"><thead><tr><th>Nama</th><th>Kelas</th><th>Umur</th><th>Pelanggaran</th><th>Terakhir</th></tr></thead><tbody></tbody></table>
+  <h2 style="font-size:1rem;margin:20px 0 10px">Log Pelanggaran</h2>
+  <table id="tblLog"><thead><tr><th>Waktu</th><th>Nama</th><th>Kelas</th><th>Alasan</th></tr></thead><tbody></tbody></table>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  let pw = "";
+
+  $("btnLogin").addEventListener("click", async () => {
+    pw = $("pw").value;
+    const r = await fetch("/api/guru/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pw })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) {
+      $("login").style.display = "none";
+      $("dash").style.display = "block";
+      load();
+      setInterval(load, 5000);
+    } else {
+      $("err").textContent = "sandi salah";
+    }
+  });
+
+  $("refresh").addEventListener("click", load);
+
+  async function load() {
+    const r = await fetch("/api/guru/data", { headers: { "x-guru-pw": pw } });
+    if (r.status === 401) { $("login").style.display = "flex"; $("dash").style.display = "none"; return; }
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) return;
+
+    const siswa = j.siswa || [];
+    const log = j.pelanggaran || [];
+    const totalV = siswa.reduce((a, s) => a + (s.total || 0), 0);
+    const flagged = siswa.filter(s => (s.total || 0) > 0).length;
+
+    $("stats").innerHTML =
+      stat(siswa.length, "Total Siswa") +
+      stat(totalV, "Total Pelanggaran") +
+      stat(flagged, "Siswa Bermasalah");
+
+    const tbS = $("tblSiswa").querySelector("tbody");
+    tbS.innerHTML = siswa.length ? siswa
+      .sort((a, b) => (b.total || 0) - (a.total || 0))
+      .map(s => {
+        const n = s.total || 0;
+        const cls = n === 0 ? "b0" : n <= 2 ? "b1" : n <= 5 ? "b2" : "b3";
+        const t = s.terakhir ? new Date(s.terakhir).toLocaleTimeString("id-ID") : "—";
+        return `<tr class="${n > 3 ? "row-alert" : ""}"><td>${esc(s.nama)}</td><td>${esc(s.kelas)}</td><td>${esc(s.umur)}</td><td><span class="badge ${cls}">${n}</span></td><td>${t}</td></tr>`;
+      }).join("") : `<tr><td colspan="5" class="empty">belum ada siswa</td></tr>`;
+
+    const tbL = $("tblLog").querySelector("tbody");
+    tbL.innerHTML = log.length ? log.map(p => {
+      const t = new Date(p.t).toLocaleString("id-ID");
+      return `<tr><td>${t}</td><td>${esc(p.nama)}</td><td>${esc(p.kelas)}</td><td>${esc(p.reason)}</td></tr>`;
+    }).join("") : `<tr><td colspan="4" class="empty">belum ada pelanggaran</td></tr>`;
+  }
+
+  function stat(n, l) { return `<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+})();
+</script>
+</body>
+</html>

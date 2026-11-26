@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b0e14">
+<title>Tes IQ — Ujian</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; width:100%; overflow:hidden; background:#0b0e14; color:#e6e9ef;
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:none; }
+  .screen { position:fixed; inset:0; display:none; flex-direction:column; align-items:center;
+    justify-content:center; padding:24px; gap:16px; overflow-y:auto; }
+  .screen.active { display:flex; }
+  h1 { font-size:clamp(1.2rem,5vw,1.8rem); font-weight:600; text-align:center; }
+  p  { font-size:clamp(.85rem,3.6vw,1rem); color:#8b93a7; max-width:34ch; line-height:1.5; text-align:center; }
+  label { font-size:.85rem; color:#8b93a7; align-self:flex-start; }
+  input { width:min(360px,86vw); padding:14px 16px; font-size:1rem; border-radius:10px;
+    border:1px solid #2a3247; background:#0b0e14; color:#e6e9ef; outline:none; }
+  input:focus { border-color:#2d6cdf; }
+  .field { display:flex; flex-direction:column; gap:6px; width:min(360px,86vw); }
+  button { padding:15px 40px; font-size:1.05rem; font-weight:600; border:none; border-radius:12px;
+    background:#2d6cdf; color:#fff; cursor:pointer; width:min(360px,86vw); }
+  button:active { transform:scale(.97); }
+  #status { position:fixed; bottom:14px; left:0; right:0; text-align:center; font-size:.72rem;
+    color:#4a5166; letter-spacing:.4px; }
+  #shield { position:fixed; inset:0; background:#0b0e14; z-index:9999; display:none;
+    align-items:center; justify-content:center; flex-direction:column; gap:14px; padding:24px; }
+  #shield.open { display:flex; }
+  #violations { font-size:.78rem; color:#c0392b; margin-top:4px; }
+  #secret { position:fixed; top:0; right:0; width:56px; height:56px; z-index:10000; background:transparent; }
+
+  /* ujian */
+  #quizHead { width:min(640px,92vw); display:flex; justify-content:space-between;
+    font-size:.8rem; color:#8b93a7; }
+  #soalBox { width:min(640px,92vw); background:#141926; border:1px solid #232a3d;
+    border-radius:16px; padding:22px; display:flex; flex-direction:column; gap:16px; }
+  #soalTeks { font-size:clamp(1rem,4vw,1.15rem); line-height:1.5; }
+  .opsi { display:flex; flex-direction:column; gap:10px; }
+  .opsi button { background:#1c2333; color:#e6e9ef; text-align:left; font-weight:500;
+    padding:14px 16px; border:1px solid #2a3247; width:100%; font-size:.95rem; }
+  .opsi button.sel { background:#2d6cdf; border-color:#2d6cdf; color:#fff; }
+  #progress { height:6px; background:#1c2333; border-radius:3px; width:min(640px,92vw); overflow:hidden; }
+  #progress > div { height:100%; background:#2d6cdf; width:0%; transition:width .3s; }
+
+  /* dialog sandi */
+  #pwModal { position:fixed; inset:0; z-index:10001; display:none; align-items:center;
+    justify-content:center; background:rgba(5,7,12,.92); padding:24px; }
+  #pwModal.open { display:flex; }
+  .pw-card { width:min(360px,90vw); background:#141926; border:1px solid #232a3d;
+    border-radius:16px; padding:24px; display:flex; flex-direction:column; gap:14px; }
+  .pw-card input { width:100%; }
+  .pw-actions { display:flex; gap:10px; }
+  .pw-actions button { flex:1; padding:13px; font-size:.95rem; }
+  #pwCancel { background:#232a3d; color:#c3c9d8; }
+  #pwOk { background:#2d6cdf; }
+  #pwErr { font-size:.8rem; color:#e74c3c; min-height:1.1em; text-align:center; }
+</style>
+</head>
+<body>
+
+<div id="secret"></div>
+
+<!-- SCREEN 1: DAFTAR -->
+<div class="screen active" id="screenDaftar">
+  <h1>Tes IQ — Pendaftaran</h1>
+  <p>Isi data dengan benar. Nama akan tercatat di laporan guru.</p>
+  <div class="field"><label>Nama lengkap</label><input id="inNama" maxlength="60" autocomplete="off"></div>
+  <div class="field"><label>Umur</label><input id="inUmur" type="number" min="5" max="99" autocomplete="off"></div>
+  <div class="field"><label>Kelas</label><input id="inKelas" maxlength="20" autocomplete="off" placeholder="contoh: 9A"></div>
+  <button id="btnDaftar">DAFTAR & MULAI UJIAN</button>
+  <div id="status">siap</div>
+</div>
+
+<!-- SCREEN 2: UJIAN -->
+<div class="screen" id="screenUjian">
+  <div id="quizHead"><span id="qProg">soal 1 / 10</span><span id="qName"></span></div>
+  <div id="progress"><div></div></div>
+  <div id="soalBox">
+    <div id="soalTeks"></div>
+    <div class="opsi" id="opsiBox"></div>
+  </div>
+  <button id="btnNext">LANJUT</button>
+</div>
+
+<!-- SCREEN 3: SELESAI -->
+<div class="screen" id="screenSelesai">
+  <h1>Selesai</h1>
+  <p id="hasilTeks">Jawaban terkirim. Tunggu instruksi guru.</p>
+  <button id="btnSelesai">TUTUP</button>
+</div>
+
+<div id="shield">
+  <div style="font-size:3rem">🔒</div>
+  <h1>Halaman Terkunci</h1>
+  <p>Kembali ke ujian. Jangan menutup atau berpindah aplikasi.</p>
+  <div id="violations"></div>
+</div>
+
+<div id="pwModal">
+  <div class="pw-card">
+    <h2>Masukkan Sandi Keluar</h2>
+    <input id="pwInput" type="password" autocomplete="off" placeholder="sandi...">
+    <div id="pwErr"></div>
+    <div class="pw-actions">
+      <button id="pwCancel">Batal</button>
+      <button id="pwOk">Keluar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const PW_HASH = "GANTI_DENGAN_HASH_SHA256_SANDI_GURU";
+  const API = ""; // kosong = same-origin
+
+  // elemen
+  const $ = id => document.getElementById(id);
+  const screenDaftar = $("screenDaftar"), screenUjian = $("screenUjian"), screenSelesai = $("screenSelesai");
+  const inNama = $("inNama"), inUmur = $("inUmur"), inKelas = $("inKelas");
+  const btnDaftar = $("btnDaftar");
+  const qProg = $("qProg"), qName = $("qName"), soalTeks = $("soalTeks"), opsiBox = $("opsiBox");
+  const btnNext = $("btnNext"), progressBar = document.querySelector("#progress > div");
+  const shield = $("shield"), violEl = $("violations");
+  const secret = $("secret");
+  const pwModal = $("pwModal"), pwInput = $("pwInput"), pwErr = $("pwErr"), pwOk = $("pwOk"), pwCancel = $("pwCancel");
+  const statusEl = $("status");
+
+  let siswa = null;
+  let soal = [];
+  let idx = 0;
+  let jawaban = [];
+  let pilihan = null;
+  let violations = 0;
+  let locked = false;
+  let pwAttempts = 0;
+
+  // --- hash ---
+  async function sha256(str) {
+    const buf = new TextEncoder().encode(str);
+    const h = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2,"0")).join("");
+  }
+
+  // --- API ---
+  async function api(path, body) {
+    const r = await fetch(API + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {})
+    });
+    return r.json().catch(() => ({}));
+  }
+
+  // --- daftar ---
+  btnDaftar.addEventListener("click", async () => {
+    const nama = inNama.value.trim();
+    const umur = inUmur.value.trim();
+    const kelas = inKelas.value.trim();
+    if (!nama || !umur || !kelas) { statusEl.textContent = "lengkapi semua data"; return; }
+    btnDaftar.disabled = true;
+    btnDaftar.textContent = "mendaftar...";
+    try {
+      const res = await api("/api/daftar", { nama, umur, kelas });
+      if (!res.ok) throw new Error(res.err || "gagal");
+      siswa = res.siswa;
+      await mulaiUjian();
+    } catch (e) {
+      statusEl.textContent = "gagal daftar: " + e.message + " (server jalan?)";
+      btnDaftar.disabled = false;
+      btnDaftar.textContent = "DAFTAR & MULAI UJIAN";
+    }
+  });
+
+  // --- muat soal ---
+  async function muatSoal() {
+    try {
+      const r = await fetch("soal.json", { cache: "no-store" });
+      if (!r.ok) throw new Error("soal.json nggak ketemu");
+      const data = await r.json();
+      // pilih 10 soal acak
+      const arr = Array.isArray(data) ? data.slice() : (data.soal || []);
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr.slice(0, 10);
+    } catch (e) {
+      // fallback 5 soal bawaan
+      return [
+        { q: "2, 4, 8, 16, ... ?", o: ["24","32","30","20"], a: 1 },
+        { q: "Jika A=1, B=2, C=3, maka D+E = ?", o: ["7","8","9","10"], a: 2 },
+        { q: "Lanjutkan: 1, 1, 2, 3, 5, 8, ... ?", o: ["11","12","13","14"], a: 2 },
+        { q: "Semua kucing adalah hewan. Semua hewan butuh makan. Maka kucing...", o: ["butuh makan","tidak butuh makan","bukan hewan","tidak tahu"], a: 0 },
+        { q: "5 + 3 × 2 = ?", o: ["16","11","13","10"], a: 1 }
+      ];
+    }
+  }
+
+  async function mulaiUjian() {
+    soal = await muatSoal();
+    jawaban = new Array(soal.length).fill(null);
+    idx = 0;
+    screenDaftar.classList.remove("active");
+    screenUjian.classList.add("active");
+    qName.textContent = siswa.nama + " · " + siswa.kelas;
+    await lockIn();
+    renderSoal();
+  }
+
+  // --- render soal ---
+  function renderSoal() {
+    const s = soal[idx];
+    qProg.textContent = "soal " + (idx + 1) + " / " + soal.length;
+    progressBar.style.width = ((idx) / soal.length * 100) + "%";
+    soalTeks.textContent = s.q;
+    opsiBox.innerHTML = "";
+    s.o.forEach((opt, i) => {
+      const b = document.createElement("button");
+      b.textContent = opt;
+      if (jawaban[idx] === i) b.classList.add("sel");
+      b.addEventListener("click", () => {
+        jawaban[idx] = i;
+        [...opsiBox.children].forEach(c => c.classList.remove("sel"));
+        b.classList.add("sel");
+        btnNext.disabled = false;
+      });
+      opsiBox.appendChild(b);
+    });
+    btnNext.textContent = idx === soal.length - 1 ? "SELESAI" : "LANJUT";
+    btnNext.disabled = jawaban[idx] === null;
+  }
+
+  btnNext.addEventListener("click", async () => {
+    if (jawaban[idx] === null) return;
+    if (idx < soal.length - 1) {
+      idx++;
+      renderSoal();
+    } else {
+      // selesai
+      let skor = 0;
+      soal.forEach((s, i) => { if (jawaban[i] === s.a) skor++; });
+      await api("/api/jawaban", { siswaId: siswa.id, answers: jawaban, skor });
+      screenUjian.classList.remove("active");
+      screenSelesai.classList.add("active");
+      $("hasilTeks").textContent = "Jawaban terkirim. Skor: " + skor + "/" + soal.length + ". Tunggu instruksi guru.";
+    }
+  });
+
+  $("btnSelesai").addEventListener("click", () => {
+    // tetap terkunci — cuma guru yang bisa lepas lewat sandi
+    $("hasilTeks").textContent = "Ujian selesai. Tetap di halaman ini sampai guru membuka kunci.";
+  });
+
+  // ============ LOCK / ANTI-KELUAR ============
+  function kill(e) { e.preventDefault(); e.stopPropagation(); return false; }
+  document.addEventListener("contextmenu", kill, { capture: true });
+  document.addEventListener("dragstart", kill, { capture: true });
+  document.addEventListener("selectstart", kill, { capture: true });
+  document.addEventListener("gesturestart", kill, { capture: true });
+  document.addEventListener("gesturechange", kill, { capture: true });
+  document.addEventListener("gestureend", kill, { capture: true });
+  let lastTouch = 0;
+  document.addEventListener("touchend", function (e) {
+    const now = Date.now();
+    if (now - lastTouch <= 300) e.preventDefault();
+    lastTouch = now;
+  }, { passive: false });
+
+  async function goFullscreen() {
+    const el = document.documentElement;
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" });
+      else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+      else if (el.mozRequestFullScreen) await el.mozRequestFullScreen();
+      else if (el.msRequestFullscreen) await el.msRequestFullscreen();
+      return true;
+    } catch { return false; }
+  }
+  async function lockOrientation() {
+    try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("portrait"); } catch {}
+  }
+  function onFsChange() {
+    if (!locked) return;
+    const fs = document.fullscreenElement || document.webkitFullscreenElement ||
+               document.mozFullScreenElement || document.msFullscreenElement;
+    if (!fs) registerViolation("keluar fullscreen");
+  }
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
+  document.addEventListener("mozfullscreenchange", onFsChange);
+  document.addEventListener("MSFullscreenChange", onFsChange);
+
+  function onVisibility() {
+    if (!locked) return;
+    if (document.hidden) registerViolation("pindah tab / minimize");
+  }
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("blur", () => { if (locked) registerViolation("kehilangan fokus"); });
+
+  history.pushState({ lock: true }, "", location.href);
+  window.addEventListener("popstate", () => {
+    if (locked) { history.pushState({ lock: true }, "", location.href); registerViolation("tombol back"); }
+  });
+
+  function registerViolation(reason) {
+    violations++;
+    violEl.textContent = "Pelanggaran: " + violations + " — " + reason;
+    if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fs && locked) goFullscreen().catch(() => {});
+    // kirim ke server bawa nama
+    if (siswa) {
+      api("/api/violation", {
+        siswaId: siswa.id, nama: siswa.nama, kelas: siswa.kelas,
+        reason, violations
+      }).catch(() => {});
+    }
+  }
+
+  async function lockIn() {
+    const okFs = await goFullscreen();
+    await lockOrientation();
+    locked = true;
+    shield.classList.remove("open");
+    document.body.style.overflow = "hidden";
+    history.pushState({ lock: true }, "", location.href);
+    if (!okFs) shield.classList.add("open");
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (!locked) return;
+    const k = e.key.toLowerCase();
+    if (k === "f5" || k === "f12" ||
+        (e.ctrlKey && ["r","w","t","n","shift","i","j","u"].includes(k)) ||
+        (e.altKey && k === "arrowleft") || k === "escape") {
+      e.preventDefault();
+      registerViolation("shortcut " + (e.ctrlKey ? "ctrl+" : "") + k);
+      return false;
+    }
+  }, { capture: true });
+
+  document.addEventListener("touchstart", (e) => {
+    if (e.touches.length > 1) return;
+    if (e.touches[0].clientX < 20 && locked) e.preventDefault();
+  }, { passive: false });
+
+  // hotspot rahasia 5x
+  let taps = [];
+  secret.addEventListener("click", () => {
+    if (!locked) return;
+    const now = Date.now();
+    taps = taps.filter(t => now - t < 2000);
+    taps.push(now);
+    if (taps.length >= 5) { taps = []; openPw(); }
+  });
+
+  function openPw() { pwAttempts = 0; pwErr.textContent = ""; pwInput.value = ""; pwModal.classList.add("open"); setTimeout(() => pwInput.focus(), 50); }
+  function closePw() { pwModal.classList.remove("open"); pwInput.value = ""; pwErr.textContent = ""; }
+
+  async function tryUnlock() {
+    const val = pwInput.value;
+    if (!val) { pwErr.textContent = "sandi kosong"; return; }
+    let hash;
+    try { hash = await sha256(val); }
+    catch { pwErr.textContent = "butuh https untuk verifikasi"; return; }
+    if (hash === PW_HASH) {
+      locked = false;
+      closePw();
+      document.body.style.overflow = "";
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      else if (document.mozCancelFullScreen) document.mozCancelFullScreen();
+      shield.classList.remove("open");
+      // kembali ke layar selesai
+      screenUjian.classList.remove("active");
+      screenSelesai.classList.add("active");
+    } else {
+      pwAttempts++;
+      pwErr.textContent = "sandi salah (" + pwAttempts + ")";
+      pwInput.value = "";
+      if (navigator.vibrate) navigator.vibrate(120);
+      if (pwAttempts >= 3) { registerViolation("3x sandi salah"); closePw(); }
+    }
+  }
+  pwOk.addEventListener("click", tryUnlock);
+  pwCancel.addEventListener("click", closePw);
+  pwInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+})();
+</script>
+</body>
+</html>

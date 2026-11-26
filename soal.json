@@ -1,0 +1,19 @@
+{
+  "soal": [
+    { "q": "2, 4, 8, 16, ... ?", "o": ["24", "32", "30", "20"], "a": 1 },
+    { "q": "1, 1, 2, 3, 5, 8, ... ?", "o": ["11", "12", "13", "14"], "a": 2 },
+    { "q": "Jika A=1, B=2, C=3, maka D+E = ?", "o": ["7", "8", "9", "10"], "a": 2 },
+    { "q": "5 + 3 × 2 = ?", "o": ["16", "11", "13", "10"], "a": 1 },
+    { "q": "Semua kucing adalah hewan. Semua hewan butuh makan. Maka kucing...", "o": ["butuh makan", "tidak butuh makan", "bukan hewan", "tidak tahu"], "a": 0 },
+    { "q": "Lanjutkan: 3, 6, 12, 24, ... ?", "o": ["36", "48", "42", "30"], "a": 1 },
+    { "q": "Jika hari ini Senin, 100 hari lagi hari apa?", "o": ["Rabu", "Kamis", "Jumat", "Sabtu"], "a": 0 },
+    { "q": "1, 4, 9, 16, ... ?", "o": ["20", "24", "25", "36"], "a": 2 },
+    { "q": "Buku : Membaca = Pisau : ... ?", "o": ["Menulis", "Memotong", "Tajam", "Besi"], "a": 1 },
+    { "q": "2, 3, 5, 7, 11, ... ?", "o": ["12", "13", "14", "15"], "a": 1 },
+    { "q": "Semua A adalah B. Sebagian B adalah C. Maka...", "o": ["Semua A adalah C", "Sebagian A adalah C", "Tidak dapat disimpulkan", "Tidak ada A yang C"], "a": 2 },
+    { "q": "10 - 2 × 3 + 1 = ?", "o": ["5", "7", "9", "25"], "a": 0 },
+    { "q": "Lanjutkan: 100, 50, 25, ... ?", "o": ["12", "12.5", "15", "10"], "a": 1 },
+    { "q": "Kata yang tidak sekelompok: Merah, Biru, Hijau, Mobil", "o": ["Merah", "Biru", "Hijau", "Mobil"], "a": 3 },
+    { "q": "Jika X + 5 = 12, maka X × 2 = ?", "o": ["14", "17", "24", "7"], "a": 0 }
+  ]
+}
